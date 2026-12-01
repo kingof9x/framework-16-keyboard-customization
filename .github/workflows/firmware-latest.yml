@@ -43,7 +43,23 @@ jobs:
       BUILD: ${{ github.event.workflow_run.run_number }}
       TAG: firmware-latest
     steps:
+      # Only publish a build of the newest code on main. A re-run of an older
+      # build (for example from the Actions page) also triggers this workflow,
+      # and once put firmware from before build numbers back into
+      # firmware-latest, which made White Rabbit install it.
+      - name: Check this is a build of the newest code on main
+        id: newest
+        run: |
+          head=$(gh api "repos/$REPO/commits/${{ github.event.repository.default_branch }}" --jq .sha)
+          if [ "$head" = "$SHA" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipped: build $BUILD is of ${SHA:0:7}, but main is now at ${head:0:7}."
+          fi
+
       - name: Download the firmware from that build
+        if: steps.newest.outputs.ok == 'true'
         run: |
           gh run download "$RUN_ID" -R "$REPO" -n firmware-uf2 -D out
           ls -la out
@@ -51,6 +67,7 @@ jobs:
           test -f out/framework_macropad_f16custom.uf2
 
       - name: Publish it as firmware-latest
+        if: steps.newest.outputs.ok == 'true'
         run: |
           short=$(printf '%s' "$SHA" | cut -c1-7)
           when=$(date -u +%Y-%m-%d)
