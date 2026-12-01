@@ -298,9 +298,11 @@ bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
     }
 
     // The top corners show the layer only when that is turned on in the app;
-    // otherwise they follow the effect like every other key.
+    // otherwise they follow the effect like every other key. While the PC app is
+    // drawing the macropad (audio show, battery charge, PC-drawn effects) its
+    // picture wins: painting the corners over it left them lit in the layer color.
     combos_load();
-    if (combo_flags & 4) {
+    if ((combo_flags & 4) && !hostfx_frames_fresh()) {
         set_key_hsv(TOP_LEFT_RC, hue, 255, val, led_min, led_max);
         set_key_hsv(TOP_RIGHT_RC, hue, 255, val, led_min, led_max);
     }
